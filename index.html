@@ -1,0 +1,262 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex, nofollow">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cuestionario · Sistema para Gimtrac</title>
+<style>
+  :root{
+    --bg:#f5f2ea; --card:#fffdf8; --ink:#1f2a24; --muted:#6b7068;
+    --accent:#2f5d46; --accent-soft:#e3ece5; --line:#ddd6c8; --warn:#9a5b13;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  .wrap{max-width:640px;margin:0 auto;padding:20px 16px 120px}
+  header h1{font-size:1.45rem;margin:.2em 0 .1em;letter-spacing:-.01em}
+  header p{color:var(--muted);margin:.2em 0}
+  .progress{height:6px;background:var(--line);border-radius:6px;margin:18px 0 6px;overflow:hidden}
+  .progress i{display:block;height:100%;background:var(--accent);width:0;transition:width .3s}
+  .step-label{font-size:.85rem;color:var(--muted)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px;margin-top:14px}
+  .card h2{font-size:1.15rem;margin:0 0 4px}
+  .card .intro{color:var(--muted);margin:0 0 6px;font-size:.95rem}
+  .q{padding:14px 0;border-top:1px solid var(--line)}
+  .q:first-of-type{border-top:0}
+  .q label.t{display:block;font-weight:600;margin-bottom:6px}
+  .q .help{display:block;font-weight:400;color:var(--muted);font-size:.88rem;margin-top:2px}
+  input[type=text],input[type=number],textarea{width:100%;padding:11px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fff;color:inherit}
+  textarea{min-height:84px;resize:vertical}
+  input:focus,textarea:focus{outline:2px solid var(--accent);outline-offset:1px;border-color:transparent}
+  .opts{display:flex;flex-direction:column;gap:6px}
+  .opt{display:flex;gap:10px;align-items:flex-start;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer}
+  .opt input{margin-top:4px;accent-color:var(--accent)}
+  .opt:has(input:checked){border-color:var(--accent);background:var(--accent-soft)}
+  .extra{margin-top:8px}
+  nav{position:fixed;left:0;right:0;bottom:0;background:rgba(245,242,234,.96);border-top:1px solid var(--line);padding:12px 16px}
+  nav .in{max-width:640px;margin:0 auto;display:flex;gap:10px}
+  button{font:inherit;border-radius:10px;padding:12px 16px;border:1px solid var(--line);background:#fff;color:var(--ink);cursor:pointer}
+  a.btn{display:block;text-align:center;text-decoration:none;font-weight:600;border-radius:10px;padding:12px 16px}
+  a.btn.primary,button.primary{background:var(--accent);border-color:var(--accent);color:#fff;flex:1;font-weight:600}
+  button:disabled{opacity:.4;cursor:default}
+  .saved{font-size:.8rem;color:var(--muted);text-align:center;margin-top:10px}
+  .actions{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+  .actions button{width:100%}
+  pre{white-space:pre-wrap;background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px;font-size:.85rem;max-height:320px;overflow:auto}
+  .note{background:#fbf3e6;border:1px solid #ecd9b8;color:var(--warn);border-radius:10px;padding:10px 12px;font-size:.9rem}
+  .req{color:var(--warn)}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Cuestionario para el sistema de Gimtrac</h1>
+    <p>Nos ayuda a entender cómo trabajan hoy para proponer un sistema a la medida. Toma unos 20 minutos.</p>
+    <p>Ninguna pregunta es obligatoria salvo su nombre. Si no sabe algo, déjelo en blanco y lo vemos en la reunión. Sus respuestas se guardan solas en este teléfono, así que puede dejarlo y seguir después.</p>
+  </header>
+  <div class="progress"><i id="bar"></i></div>
+  <div class="step-label" id="stepLabel"></div>
+  <div id="form"></div>
+  <div class="saved" id="saved"></div>
+</div>
+<nav><div class="in">
+  <button id="back">Atrás</button>
+  <button id="next" class="primary">Siguiente</button>
+</div></nav>
+
+<script>
+// Si se llena, aparece el botón «Enviar por WhatsApp» con este número (formato 52 + 10 dígitos).
+const WHATSAPP_DESTINO = '525645535215';
+const CLAVE = 'gimtrac-cuestionario-v1';
+
+const BLOQUES = [
+  {titulo:'Sus datos', intro:'Para saber con quién platicamos.', preguntas:[
+    {id:'nombre', t:'Nombre', tipo:'texto', req:true},
+    {id:'puesto', t:'Puesto en Gimtrac', tipo:'texto'},
+  ]},
+  {titulo:'1. La operación', intro:'Cómo funciona hoy el servicio de campo.', preguntas:[
+    {id:'personas', t:'¿Cuántas personas trabajan en Gimtrac en total?', tipo:'numero'},
+    {id:'mecanicos', t:'¿Cuántos mecánicos tienen?', help:'Si puede, separe los de campo (Brigada Verde) y los de taller.', tipo:'texto'},
+    {id:'asignacion', t:'¿Cómo se le asigna hoy un servicio a un mecánico?', tipo:'una', opciones:['El jefe de servicio le avisa por teléfono o WhatsApp','Se captura en el ERP','Cada sucursal lo maneja a su manera'], otro:true},
+    {id:'movilidad', t:'¿Los mecánicos pertenecen a una sucursal o se mueven entre varias?', tipo:'una', opciones:['Cada uno tiene su sucursal fija','Se mueven entre sucursales según la carga','Hay de los dos']},
+    {id:'cobro', t:'¿Cómo se cobra un servicio de campo?', help:'Puede marcar varias.', tipo:'varias', opciones:['Por hora de mano de obra','Precio fijo por servicio','Cobro por traslado o kilometraje','Refacciones aparte','Garantía de John Deere (no paga el cliente)','Pólizas o contratos de mantenimiento'], otro:true},
+    {id:'quien_cobra', t:'¿Quién cobra el servicio y en qué momento?', help:'Por ejemplo: el mecánico en el campo, la sucursal después, a crédito.', tipo:'largo'},
+    {id:'servicios_mes', t:'¿Cuántos servicios de campo hacen al mes, aproximadamente?', tipo:'numero'},
+  ]},
+  {titulo:'2. Las camionetas', intro:'Lo que llevan y cómo se controlan hoy.', preguntas:[
+    {id:'camionetas', t:'¿Cuántas camionetas tienen y cuántas son de servicio de campo?', tipo:'texto'},
+    {id:'app_rastreo', t:'¿Qué aplicación de rastreo usan hoy y cuánto pagan al mes por ella?', help:'Si no recuerda el nombre, una captura de pantalla de la app nos sirve.', tipo:'texto'},
+    {id:'gps', t:'¿Cómo está el GPS en las camionetas?', tipo:'una', opciones:['Aparato instalado en la camioneta','Celular del mecánico','No sé']},
+    {id:'inventario_camioneta', t:'¿Cada camioneta lleva un inventario de refacciones?', tipo:'una', opciones:['Sí, y se lleva control de lo que entra y sale','Sí, pero no se controla bien','No, se surte para cada servicio'], extra:'¿Cómo lo controlan hoy?'},
+    {id:'combustible', t:'¿Cómo controlan el combustible?', tipo:'varias', opciones:['Tarjeta o vales de combustible','Efectivo con comprobante','Rendimiento por kilómetro','No se controla'], otro:true},
+    {id:'resguardo', t:'Fuera del horario de trabajo, ¿dónde se quedan las camionetas?', tipo:'una', opciones:['En la sucursal','El mecánico se la lleva a su casa','Depende'], extra:'¿Se usan en fines de semana?'},
+    {id:'herramienta', t:'¿Qué herramienta o equipo de valor lleva cada camioneta?', tipo:'largo'},
+  ]},
+  {titulo:'3. Lo que quiere saber', intro:'Lo que hoy no ve y le gustaría ver.', preguntas:[
+    {id:'preocupa', t:'¿Qué situaciones le preocupan más?', tipo:'varias', opciones:['Trabajos por fuera con recursos de la empresa','Refacciones que salen sin registro','Uso del combustible','Tiempo muerto o paradas sin explicación','Uso personal de la camioneta','Servicios hechos que no se cobran','Tardanza en atender al cliente','Calidad del servicio'], otro:true},
+    {id:'casos', t:'¿Ha detectado algún caso concreto? Cuéntenos qué pasó.', help:'Nos ayuda a diseñar alertas que lo hubieran detectado.', tipo:'largo'},
+    {id:'reportes', t:'¿Qué reportes le gustaría recibir?', tipo:'varias', opciones:['Recorrido y paradas de cada camioneta','Servicios hechos por mecánico','Horas trabajadas vs. horas cobradas','Refacciones usadas por servicio','Ingresos por sucursal','Clientes atendidos y pendientes'], otro:true},
+    {id:'frecuencia', t:'¿Cada cuándo quiere recibirlos?', tipo:'una', opciones:['Diario','Semanal','Mensual','Solo cuando algo no está bien']},
+    {id:'alertas', t:'¿Por dónde prefiere recibir avisos?', tipo:'varias', opciones:['WhatsApp','Correo','Dentro del sistema','A través de su agente Muse']},
+    {id:'quien_ve', t:'Además de usted, ¿quién debe ver esta información?', help:'Por ejemplo: gerentes de sucursal, jefe de servicio, socios.', tipo:'texto'},
+    {id:'celulares', t:'¿Los mecánicos tienen celular de la empresa?', tipo:'una', opciones:['Sí, todos','Algunos','No, usan el suyo']},
+  ]},
+  {titulo:'4. Clientes nuevos', intro:'Cómo llegan hoy y qué le gustaría que el sistema hiciera.', preguntas:[
+    {id:'prospectos_xc', t:'¿Cuántos prospectos le llegan al mes por Xpert Connect?', tipo:'numero'},
+    {id:'flujo_prospecto', t:'¿Qué pasa hoy con un prospecto desde que llega hasta que se atiende?', help:'Quién lo recibe, quién lo llama y dónde se anota.', tipo:'largo'},
+    {id:'otros_canales', t:'¿Por dónde más le llegan clientes?', tipo:'varias', opciones:['Llamadas a sucursal','WhatsApp','Facebook o Instagram','Página web','Recomendación','Ferias o demostraciones'], otro:true},
+    {id:'atraer', t:'¿Qué le gustaría que el sistema hiciera para traer clientes?', tipo:'varias', opciones:['Recordar al cliente su siguiente servicio según las horas de su tractor','Mandar promociones por WhatsApp','Un asistente que conteste a cualquier hora','Seguimiento automático de cotizaciones','Página por sucursal con citas en línea'], otro:true},
+    {id:'xc_api', t:'¿Sabe si Xpert Connect permite exportar los prospectos o conectarse con otros sistemas?', tipo:'una', opciones:['Sí','No','No sé']},
+  ]},
+  {titulo:'5. Su ERP actual', intro:'Para saber qué hace hoy y qué tendría que cubrir el sistema nuevo.', preguntas:[
+    {id:'erp_hace', t:'¿Qué hace hoy su ERP?', tipo:'varias', opciones:['Inventario de refacciones','Venta de maquinaria','Facturación electrónica','Cuentas por cobrar','Compras a proveedores','Contabilidad','Nómina','Garantías'], otro:true},
+    {id:'erp_quien', t:'¿Quién lo hizo y quién lo mantiene hoy?', tipo:'texto'},
+    {id:'erp_usuarios', t:'¿Cuántas personas lo usan?', tipo:'numero'},
+    {id:'erp_molesta', t:'¿Qué es lo que más le molesta del ERP o qué le falta?', tipo:'largo'},
+  ]},
+  {titulo:'6. John Deere', intro:'Lo que la marca les pide, para que el sistema nuevo conviva con eso.', preguntas:[
+    {id:'jd_sistemas', t:'¿Qué sistemas de John Deere usan porque la marca lo pide?', tipo:'varias', opciones:['Xpert Connect','Sistema de garantías','Pedido de refacciones','Diagnóstico (Service ADVISOR)','JDLink / Operations Center','No sé'], otro:true},
+    {id:'jd_reportes', t:'¿John Deere les pide reportes de servicio con algún formato?', tipo:'una', opciones:['Sí','No','No sé'], extra:'¿Cuáles?'},
+    {id:'jdlink', t:'¿Sus clientes tienen tractores conectados (JDLink) que ustedes puedan consultar?', help:'Las horas de uso del tractor sirven para confirmar que un servicio sí se hizo.', tipo:'una', opciones:['Sí, la mayoría','Algunos','No','No sé']},
+  ]},
+  {titulo:'Para terminar', intro:'', preguntas:[
+    {id:'plazo', t:'¿Para cuándo le gustaría tener la primera parte funcionando?', tipo:'una', opciones:['Lo antes posible','En 1 a 3 meses','En 3 a 6 meses','No hay prisa']},
+    {id:'gasto_actual', t:'¿Cuánto pagan hoy en total al mes por los sistemas que usan?', help:'Aproximado. Nos sirve para comparar.', tipo:'texto'},
+    {id:'mas', t:'¿Algo más que debamos saber?', tipo:'largo'},
+  ]},
+];
+
+let datos = {};
+try { datos = JSON.parse(localStorage.getItem(CLAVE) || '{}'); } catch(e) { datos = {}; }
+let paso = Number(datos.__paso || 0);
+const TOTAL = BLOQUES.length + 1; // + pantalla final
+
+function guardar(){
+  datos.__paso = paso;
+  try { localStorage.setItem(CLAVE, JSON.stringify(datos)); } catch(e) {}
+  const s = document.getElementById('saved');
+  s.textContent = 'Guardado en este teléfono';
+}
+
+function esc(s){ return String(s ?? '').replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+
+function htmlPregunta(q){
+  const v = datos[q.id];
+  let h = `<div class="q"><label class="t" for="${q.id}">${esc(q.t)}${q.req?' <span class="req">*</span>':''}${q.help?`<span class="help">${esc(q.help)}</span>`:''}</label>`;
+  if (q.tipo==='texto') h += `<input type="text" id="${q.id}" data-id="${q.id}" value="${esc(v)}">`;
+  else if (q.tipo==='numero') h += `<input type="number" inputmode="numeric" min="0" id="${q.id}" data-id="${q.id}" value="${esc(v)}">`;
+  else if (q.tipo==='largo') h += `<textarea id="${q.id}" data-id="${q.id}">${esc(v)}</textarea>`;
+  else {
+    const multi = q.tipo==='varias';
+    const sel = multi ? (Array.isArray(v)?v:[]) : v;
+    h += `<div class="opts">`;
+    for (const o of q.opciones){
+      const ch = multi ? sel.includes(o) : sel===o;
+      h += `<label class="opt"><input type="${multi?'checkbox':'radio'}" name="${q.id}" data-id="${q.id}" data-multi="${multi}" value="${esc(o)}" ${ch?'checked':''}><span>${esc(o)}</span></label>`;
+    }
+    h += `</div>`;
+    if (q.otro) h += `<input class="extra" type="text" placeholder="Otro (escriba cuál)" data-id="${q.id}__otro" value="${esc(datos[q.id+'__otro'])}">`;
+  }
+  if (q.extra) h += `<input class="extra" type="text" placeholder="${esc(q.extra)}" data-id="${q.id}__extra" value="${esc(datos[q.id+'__extra'])}">`;
+  return h + `</div>`;
+}
+
+function textoRespuestas(){
+  const L = ['CUESTIONARIO · SISTEMA PARA GIMTRAC', ''];
+  for (const b of BLOQUES){
+    L.push('== ' + b.titulo + ' ==');
+    for (const q of b.preguntas){
+      let r = datos[q.id];
+      if (Array.isArray(r)) r = r.join('; ');
+      const partes = [r, datos[q.id+'__otro'] && ('Otro: '+datos[q.id+'__otro']), datos[q.id+'__extra']].filter(x => x && String(x).trim());
+      if (!partes.length) continue; // se omiten las vacías para que el mensaje de WhatsApp no sea tan largo
+      L.push('• ' + q.t);
+      L.push('  ' + partes.join(' · '));
+    }
+    if (L[L.length-1].startsWith('== ')) L.push('(sin respuestas)');
+    L.push('');
+  }
+  return L.join('\n');
+}
+
+function render(){
+  const f = document.getElementById('form');
+  document.getElementById('bar').style.width = (paso/(TOTAL-1)*100)+'%';
+  document.getElementById('stepLabel').textContent = paso < BLOQUES.length ? `Parte ${paso+1} de ${BLOQUES.length}` : 'Listo';
+  document.getElementById('back').disabled = paso===0;
+  const next = document.getElementById('next');
+  if (paso < BLOQUES.length){
+    const b = BLOQUES[paso];
+    f.innerHTML = `<div class="card"><h2>${esc(b.titulo)}</h2>${b.intro?`<p class="intro">${esc(b.intro)}</p>`:''}${b.preguntas.map(htmlPregunta).join('')}</div>`;
+    next.style.display = '';
+    next.textContent = paso===BLOQUES.length-1 ? 'Revisar y enviar' : 'Siguiente';
+  } else {
+    const txt = textoRespuestas();
+    const puedeCompartir = !!navigator.share;
+    f.innerHTML = `<div class="card"><h2>¡Gracias!</h2>
+      <p class="intro">Estas son sus respuestas. Envíenoslas con alguno de estos botones y en unos días le compartimos la propuesta.</p>
+      <div class="actions">
+        <a class="btn primary" id="wa" href="${'https://wa.me/'+WHATSAPP_DESTINO+'?text='+encodeURIComponent(txt)}" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+        ${puedeCompartir?'<button id="share">Compartir de otra forma</button>':''}
+        <button id="copy">Copiar respuestas</button>
+        <button id="dl">Descargar archivo</button>
+      </div>
+      <p class="saved" id="msg"></p>
+      <p class="intro">Si ningún botón funciona, mantenga presionado el texto de abajo, elija «Seleccionar todo» y «Copiar».</p>
+      <pre id="resp">${esc(txt)}</pre></div>`;
+    next.style.display = 'none';
+    const msg = t => document.getElementById('msg').textContent = t;
+    const sh = document.getElementById('share');
+    if (sh) sh.onclick = () => navigator.share({title:'Cuestionario Gimtrac', text:txt}).catch(()=>{});
+    document.getElementById('copy').onclick = async () => {
+      let ok = false;
+      try { await navigator.clipboard.writeText(txt); ok = true; } catch(e) {}
+      if (!ok){
+        // Respaldo para visores sin permiso de portapapeles (por ejemplo, el archivo abierto desde WhatsApp)
+        const ta = document.createElement('textarea');
+        ta.value = txt; ta.setAttribute('readonly',''); ta.style.position='fixed'; ta.style.opacity='0';
+        document.body.appendChild(ta); ta.select(); ta.setSelectionRange(0, txt.length);
+        try { ok = document.execCommand('copy'); } catch(e) {}
+        ta.remove();
+      }
+      if (ok) msg('Copiado. Péguelo en WhatsApp o en un correo.');
+      else {
+        const r = document.createRange(); r.selectNodeContents(document.getElementById('resp'));
+        const s = getSelection(); s.removeAllRanges(); s.addRange(r);
+        msg('Dejé el texto seleccionado: mantenga presionado y elija «Copiar».');
+      }
+    };
+    document.getElementById('dl').onclick = () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([txt], {type:'text/plain;charset=utf-8'}));
+      a.download = 'cuestionario-gimtrac.txt'; a.click();
+    };
+  }
+  window.scrollTo(0,0);
+}
+
+document.getElementById('form').addEventListener('input', e => {
+  const el = e.target, id = el.dataset.id;
+  if (!id) return;
+  if (el.type==='checkbox'){
+    const arr = new Set(Array.isArray(datos[id])?datos[id]:[]);
+    el.checked ? arr.add(el.value) : arr.delete(el.value);
+    datos[id] = [...arr];
+  } else datos[id] = el.value;
+  guardar();
+});
+
+document.getElementById('next').onclick = () => {
+  if (paso===0 && !String(datos.nombre||'').trim()){
+    document.getElementById('nombre').focus();
+    document.getElementById('saved').textContent = 'Escriba su nombre para continuar.';
+    return;
+  }
+  paso = Math.min(paso+1, TOTAL-1); guardar(); render();
+};
+document.getElementById('back').onclick = () => { paso = Math.max(paso-1, 0); guardar(); render(); };
+
+render();
+</script>
+</body>
+</html>
